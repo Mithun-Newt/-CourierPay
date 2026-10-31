@@ -1,0 +1,61 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# JavaScript
+node_modules/
+dist/
+build/
+
+# Generated or private data
+data/generated/
+data/private/
+
+# Credentials and logs
+n8n/credentials/
+*.log
+
+# Database dumps and local backups
+*.sql
+*.dump
+backups/
+
+# IDE and editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system and temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+
+# Unrelated data science / ML power analysis artifacts
+01_daily_power_trend.png
+02_hourly_pattern.png
+03_day_of_week_pattern.png
+04_monthly_trend.png
+05_submeter_contribution.png
+06_correlation_heatmap.png
+07_feature_importance.png
+08_actual_vs_predicted.png
+09_residual_distribution.png
+10_weekday_vs_weekend.png

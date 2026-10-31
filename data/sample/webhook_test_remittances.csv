@@ -1,0 +1,2 @@
+remittance_line_id,remittance_reference,awb,courier_code,remittance_date,cod_collected,freight_fee,cod_fee,other_deductions,net_paid,currency
+REM-WH-20261025-001,REF-WH-20261025-001,CPWH-20261025-001,DELHIVERY,2026-10-22,1000.00,70.00,25.00,0.00,905.00,INR

@@ -1,0 +1,370 @@
+{
+  "name": "CourierPay - 03 Scheduled Reconciliation & Exception Alerts",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "20c6c24f-5a42-40f9-9226-c9b6b9d3f28d",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "f2be8f2d-7576-4c8c-8b55-d516133e58df",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());\nconst values = Object.fromEntries(parts.filter((part) => ['year', 'month', 'day'].includes(part.type)).map((part) => [part.type, part.value]));\nreturn [{ json: { as_of_date: `${values.year}-${values.month}-${values.day}` } }];"
+      },
+      "id": "d36564d3-45e6-44fd-a76a-f005edb89cfc",
+      "name": "Build Evaluation Date",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/reconciliation-runs",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "as_of_date",
+              "value": "={{ $json.as_of_date }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "9a12badb-7338-4dc4-a53b-495230e7175a",
+      "name": "Create Reconciliation Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        690,
+        180
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://host.docker.internal:8000/api/v1/reconciliation-runs/{{$json.run_id}}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "9b778739-aeaa-4c63-b686-d35cbf0968f8",
+      "name": "Get Reconciliation Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        70
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3518adc8-a3fc-4a39-a5c3-a260e02fd8f9",
+              "leftValue": "={{ Number($json.discrepant_orders_count ?? 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d72e3768-fcbc-4803-abd6-7a5b6679b650",
+      "name": "Any Discrepant Orders?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1190,
+        70
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $input.first().json;\nconst counts = r.summary?.status_counts ?? {};\nconst statusLines = Object.entries(counts).map(([key, value]) => `  ${key}: ${value}`).join('\\n') || '  No status breakdown returned.';\nconst subject = `[CourierPay] Daily reconciliation exceptions \u2014 ${r.as_of_date ?? 'unknown date'}`;\nconst message = [\n  'CourierPay daily reconciliation detected exceptions.',\n  '',\n  `Run ID: ${r.run_id ?? 'not available'}`,\n  `Evaluation date: ${r.as_of_date ?? 'not available'}`,\n  `Run status: ${r.status ?? 'not available'}`,\n  `Orders evaluated: ${r.total_orders_evaluated ?? 'not available'}`,\n  `Settled orders: ${r.settled_orders_count ?? 'not available'}`,\n  `Discrepant orders: ${r.discrepant_orders_count ?? 'not available'}`,\n  `Expected COD (INR): \u20b9${r.total_expected_cod ?? 'not available'}`,\n  `Collected COD (INR): \u20b9${r.total_collected_cod ?? 'not available'}`,\n  `Absolute COD variance (INR): \u20b9${r.total_absolute_cod_variance ?? 'not available'}`,\n  `Net COD gap (INR): \u20b9${r.net_cod_gap ?? 'not available'}`,\n  '',\n  'Order-status counts:',\n  statusLines,\n  '',\n  'Action: review the listed discrepancies in CourierPay. These metrics are operational indicators, not a determination of legal liability or confirmed collectible receivables.'\n].join('\\n');\nreturn [{ json: { notification_type: 'RECONCILIATION_EXCEPTIONS', subject, message, run_id: r.run_id, as_of_date: r.as_of_date, discrepant_orders_count: r.discrepant_orders_count } }];"
+      },
+      "id": "7454c03b-8297-4927-9aad-152d8bb3da1b",
+      "name": "Build Exception Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $input.first().json;\nreturn [{ json: { notification_type: 'NO_EXCEPTIONS', status: r.status, run_id: r.run_id, as_of_date: r.as_of_date, total_orders_evaluated: r.total_orders_evaluated, discrepant_orders_count: r.discrepant_orders_count, message: 'Reconciliation completed with no discrepant orders. No email was sent.' } }];"
+      },
+      "id": "1376c078-c495-4ba8-8c48-9723ae526386",
+      "name": "No Exceptions Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        190
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e = $input.first().json;\nconst detail = e.error?.message ?? e.message ?? JSON.stringify(e);\nreturn [{ json: { notification_type: 'API_FAILURE', subject: '[CourierPay] Failed to create reconciliation run', message: `CourierPay could not create a reconciliation run.\\n\\nStage: CREATE_RECONCILIATION_RUN\\nRecorded at: ${new Date().toISOString()}\\nError: ${detail}\\n\\nCheck that FastAPI and PostgreSQL are available and inspect the n8n execution details.` } }];"
+      },
+      "id": "d714607e-c98d-4efe-b4af-0a164bf288b9",
+      "name": "Build Create Run Failure Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e = $input.first().json;\nconst detail = e.error?.message ?? e.message ?? JSON.stringify(e);\nreturn [{ json: { notification_type: 'API_FAILURE', subject: '[CourierPay] Failed to fetch reconciliation details', message: `CourierPay created a reconciliation run but could not fetch its details.\\n\\nStage: GET_RECONCILIATION_RESULTS\\nRecorded at: ${new Date().toISOString()}\\nError: ${detail}\\n\\nInspect the n8n execution and the FastAPI logs. The run may already be persisted.` } }];"
+      },
+      "id": "f6bb7c78-6903-4a5a-9bb7-e16852a911e1",
+      "name": "Build Get Results Failure Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1190,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "alerts@example.com",
+        "toEmail": "alerts@example.com",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e2203ec4-ee90-4f85-a2c4-c51d1f8d6f2a",
+      "name": "Send Email Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1690,
+        80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e = $input.first().json;\nreturn [{ json: { notification_type: 'EMAIL_DELIVERY_FAILURE', status: 'FAILED', error: e.error ?? e.message ?? JSON.stringify(e), recorded_at: new Date().toISOString(), note: 'The notification email could not be delivered. Review this execution and the SMTP credential.' } }];"
+      },
+      "id": "4a40300f-3d45-45a6-8270-29de35125ccc",
+      "name": "Log Email Delivery Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1930,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Evaluation Date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Evaluation Date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Evaluation Date": {
+      "main": [
+        [
+          {
+            "node": "Create Reconciliation Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Reconciliation Run": {
+      "main": [
+        [
+          {
+            "node": "Get Reconciliation Details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Create Run Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reconciliation Details": {
+      "main": [
+        [
+          {
+            "node": "Any Discrepant Orders?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Get Results Failure Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Discrepant Orders?": {
+      "main": [
+        [
+          {
+            "node": "Build Exception Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Exceptions Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Exception Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Create Run Failure Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Get Results Failure Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email Alert": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Log Email Delivery Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Exceptions Summary": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "versionId": "dcb6e4f7-2093-4426-8b68-9e4b62936c83",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

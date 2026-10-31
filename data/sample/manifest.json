@@ -1,0 +1,1047 @@
+{
+  "metadata": {
+    "version": "1.1",
+    "seed": 42,
+    "evaluation_as_of_date": "2026-10-15",
+    "default_sla_days": 7,
+    "default_tolerance": "0.01",
+    "dataset_scope_note": "The generated CSV dataset covers 14 standalone batch data scenarios. The complete data contract defines 16 acceptance scenarios; Scenarios 12 (cross-import conflict against an existing committed database row) and 16 (malformed whole-batch CSV header abort) are stateful/syntactic and tested separately in unit tests rather than represented as ordinary CSV rows.",
+    "total_contract_scenarios": 16,
+    "total_csv_scenarios": 14,
+    "total_orders": 13,
+    "total_remittance_rows": 15
+  },
+  "scenarios": [
+    {
+      "scenario_id": 1,
+      "name": "Normal Full Settlement Within SLA (Happy Path)",
+      "order": {
+        "order_id": "ORD-001",
+        "awb": "AWB1001",
+        "courier_code": "BLUEDART",
+        "order_date": "2026-10-02",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-06",
+        "cod_amount": "1500.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-001",
+          "occurrence_number": 1,
+          "csv_line_number": 2,
+          "data_row_index": 1,
+          "raw_record": {
+            "remittance_line_id": "REM-001",
+            "remittance_reference": "REF-BD-101",
+            "awb": "AWB1001",
+            "courier_code": "BLUEDART",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1500.00",
+            "freight_fee": "80.00",
+            "cod_fee": "30.00",
+            "other_deductions": "0.00",
+            "net_paid": "1390.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "1500.00",
+          "disposition_reason": "Valid line matching delivered order; net arithmetic matches reported payment."
+        }
+      ],
+      "expected_order_status": "SETTLED",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 2,
+      "name": "Multiple Partial Remittances Summing to Full Settlement",
+      "order": {
+        "order_id": "ORD-002",
+        "awb": "AWB1002",
+        "courier_code": "DELHIVERY",
+        "order_date": "2026-10-01",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-05",
+        "cod_amount": "2000.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-002A",
+          "occurrence_number": 1,
+          "csv_line_number": 3,
+          "data_row_index": 2,
+          "raw_record": {
+            "remittance_line_id": "REM-002A",
+            "remittance_reference": "REF-DH-201",
+            "awb": "AWB1002",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-08",
+            "cod_collected": "1200.00",
+            "freight_fee": "50.00",
+            "cod_fee": "25.00",
+            "other_deductions": "0.00",
+            "net_paid": "1125.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "1200.00",
+          "disposition_reason": "First partial settlement line; valid arithmetic."
+        },
+        {
+          "remittance_line_id": "REM-002B",
+          "occurrence_number": 1,
+          "csv_line_number": 4,
+          "data_row_index": 3,
+          "raw_record": {
+            "remittance_line_id": "REM-002B",
+            "remittance_reference": "REF-DH-202",
+            "awb": "AWB1002",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-11",
+            "cod_collected": "800.00",
+            "freight_fee": "0.00",
+            "cod_fee": "15.00",
+            "other_deductions": "0.00",
+            "net_paid": "785.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "800.00",
+          "disposition_reason": "Second partial settlement line completing the full expected COD of 2000.00."
+        }
+      ],
+      "expected_order_status": "SETTLED",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 3,
+      "name": "Delivered Order Awaiting Remittance Within SLA",
+      "order": {
+        "order_id": "ORD-003",
+        "awb": "AWB1003",
+        "courier_code": "EKART",
+        "order_date": "2026-10-08",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-11",
+        "cod_amount": "1200.00",
+        "currency": "INR"
+      },
+      "remittances": [],
+      "expected_order_status": "AWAITING_REMITTANCE",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 4,
+      "name": "Delivered Order Missing Remittance Beyond SLA",
+      "order": {
+        "order_id": "ORD-004",
+        "awb": "AWB1004",
+        "courier_code": "BLUEDART",
+        "order_date": "2026-10-01",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-04",
+        "cod_amount": "1850.00",
+        "currency": "INR"
+      },
+      "remittances": [],
+      "expected_order_status": "MISSING_REMITTANCE",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 5,
+      "name": "Delivered Order Within SLA With Partial Remittance",
+      "order": {
+        "order_id": "ORD-005",
+        "awb": "AWB1005",
+        "courier_code": "DELHIVERY",
+        "order_date": "2026-10-06",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-09",
+        "cod_amount": "2500.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-005",
+          "occurrence_number": 1,
+          "csv_line_number": 5,
+          "data_row_index": 4,
+          "raw_record": {
+            "remittance_line_id": "REM-005",
+            "remittance_reference": "REF-DH-501",
+            "awb": "AWB1005",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-13",
+            "cod_collected": "1500.00",
+            "freight_fee": "60.00",
+            "cod_fee": "25.00",
+            "other_deductions": "0.00",
+            "net_paid": "1415.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "1500.00",
+          "disposition_reason": "Partial remittance accepted; SLA deadline has not passed."
+        }
+      ],
+      "expected_order_status": "PARTIALLY_SETTLED_WITHIN_SLA",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 6,
+      "name": "Undercollected COD Beyond SLA",
+      "order": {
+        "order_id": "ORD-006",
+        "awb": "AWB1006",
+        "courier_code": "DELHIVERY",
+        "order_date": "2026-10-02",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-05",
+        "cod_amount": "3000.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-006",
+          "occurrence_number": 1,
+          "csv_line_number": 6,
+          "data_row_index": 5,
+          "raw_record": {
+            "remittance_line_id": "REM-006",
+            "remittance_reference": "REF-DH-601",
+            "awb": "AWB1006",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "2500.00",
+            "freight_fee": "90.00",
+            "cod_fee": "40.00",
+            "other_deductions": "0.00",
+            "net_paid": "2370.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "2500.00",
+          "disposition_reason": "Accepted remittance; total collected is below expected COD after SLA expiry."
+        }
+      ],
+      "expected_order_status": "UNDERCOLLECTED_COD",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 7,
+      "name": "Overcollected COD",
+      "order": {
+        "order_id": "ORD-007",
+        "awb": "AWB1007",
+        "courier_code": "EKART",
+        "order_date": "2026-10-03",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-07",
+        "cod_amount": "800.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-007",
+          "occurrence_number": 1,
+          "csv_line_number": 7,
+          "data_row_index": 6,
+          "raw_record": {
+            "remittance_line_id": "REM-007",
+            "remittance_reference": "REF-EK-701",
+            "awb": "AWB1007",
+            "courier_code": "EKART",
+            "remittance_date": "2026-10-11",
+            "cod_collected": "950.00",
+            "freight_fee": "60.00",
+            "cod_fee": "20.00",
+            "other_deductions": "0.00",
+            "net_paid": "870.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "950.00",
+          "disposition_reason": "Accepted remittance; collected COD exceeds order expected amount."
+        }
+      ],
+      "expected_order_status": "OVERCOLLECTED_COD",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 8,
+      "name": "Line Arithmetic Mismatch on Fully Collected Order",
+      "order": {
+        "order_id": "ORD-008",
+        "awb": "AWB1008",
+        "courier_code": "BLUEDART",
+        "order_date": "2026-10-02",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-06",
+        "cod_amount": "1000.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-008",
+          "occurrence_number": 1,
+          "csv_line_number": 8,
+          "data_row_index": 7,
+          "raw_record": {
+            "remittance_line_id": "REM-008",
+            "remittance_reference": "REF-BD-801",
+            "awb": "AWB1008",
+            "courier_code": "BLUEDART",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1000.00",
+            "freight_fee": "70.00",
+            "cod_fee": "25.00",
+            "other_deductions": "0.00",
+            "net_paid": "950.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [
+            "SETTLEMENT_ARITHMETIC_MISMATCH"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "1000.00",
+          "disposition_reason": "Accepted into observation; net payment mismatch triggers SETTLEMENT_ARITHMETIC_MISMATCH and blocks order settlement."
+        }
+      ],
+      "expected_order_status": "BLOCKED_BY_LINE_DISCREPANCY",
+      "expected_order_blocking_reasons": [
+        "Line REM-008 arithmetic mismatch: calculated net 905.00 vs reported net 950.00"
+      ]
+    },
+    {
+      "scenario_id": 9,
+      "name": "Unmatched Remittance (Ghost AWB)",
+      "order": null,
+      "remittances": [
+        {
+          "remittance_line_id": "REM-009",
+          "occurrence_number": 1,
+          "csv_line_number": 9,
+          "data_row_index": 8,
+          "raw_record": {
+            "remittance_line_id": "REM-009",
+            "remittance_reference": "REF-BD-901",
+            "awb": "AWB9999",
+            "courier_code": "BLUEDART",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "600.00",
+            "freight_fee": "40.00",
+            "cod_fee": "15.00",
+            "other_deductions": "0.00",
+            "net_paid": "545.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [
+            "UNMATCHED_REMITTANCE"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "Valid remittance line with no matching order in dataset; contributes nothing to order totals."
+        }
+      ],
+      "expected_order_status": null,
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 10,
+      "name": "Identical Duplicate Remittance Line Identity",
+      "order": {
+        "order_id": "ORD-010",
+        "awb": "AWB1010",
+        "courier_code": "DELHIVERY",
+        "order_date": "2026-10-02",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-06",
+        "cod_amount": "1500.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-DUP-01",
+          "occurrence_number": 1,
+          "csv_line_number": 10,
+          "data_row_index": 9,
+          "raw_record": {
+            "remittance_line_id": "REM-DUP-01",
+            "remittance_reference": "REF-DH-1001",
+            "awb": "AWB1010",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1500.00",
+            "freight_fee": "80.00",
+            "cod_fee": "30.00",
+            "other_deductions": "0.00",
+            "net_paid": "1390.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": true,
+          "contributed_amount": "1500.00",
+          "disposition_reason": "First occurrence of identical duplicate line ID; accepted into aggregation."
+        },
+        {
+          "remittance_line_id": "REM-DUP-01",
+          "occurrence_number": 2,
+          "csv_line_number": 11,
+          "data_row_index": 10,
+          "raw_record": {
+            "remittance_line_id": "REM-DUP-01",
+            "remittance_reference": "REF-DH-1001",
+            "awb": "AWB1010",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1500.00",
+            "freight_fee": "80.00",
+            "cod_fee": "30.00",
+            "other_deductions": "0.00",
+            "net_paid": "1390.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "quarantined_duplicate",
+          "expected_line_findings": [
+            "DUPLICATE_REMITTANCE_LINE"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "Second occurrence of identical duplicate line ID; quarantined to prevent double-counting."
+        }
+      ],
+      "expected_order_status": "SETTLED",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 11,
+      "name": "Conflicting Duplicate Line IDs In Same Batch",
+      "order": {
+        "order_id": "ORD-011",
+        "awb": "AWB1011",
+        "courier_code": "DELHIVERY",
+        "order_date": "2026-10-02",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-06",
+        "cod_amount": "1500.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-CONF-01",
+          "occurrence_number": 1,
+          "csv_line_number": 12,
+          "data_row_index": 11,
+          "raw_record": {
+            "remittance_line_id": "REM-CONF-01",
+            "remittance_reference": "REF-DH-1101",
+            "awb": "AWB1011",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1500.00",
+            "freight_fee": "80.00",
+            "cod_fee": "30.00",
+            "other_deductions": "0.00",
+            "net_paid": "1390.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "quarantined_conflict",
+          "expected_line_findings": [
+            "CONFLICTING_DUPLICATE_ROW"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "First occurrence of conflicting duplicate line ID; quarantined because batch payloads differ."
+        },
+        {
+          "remittance_line_id": "REM-CONF-01",
+          "occurrence_number": 2,
+          "csv_line_number": 13,
+          "data_row_index": 12,
+          "raw_record": {
+            "remittance_line_id": "REM-CONF-01",
+            "remittance_reference": "REF-DH-1101",
+            "awb": "AWB1011",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1200.00",
+            "freight_fee": "80.00",
+            "cod_fee": "30.00",
+            "other_deductions": "0.00",
+            "net_paid": "1090.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "quarantined_conflict",
+          "expected_line_findings": [
+            "CONFLICTING_DUPLICATE_ROW"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "Second occurrence of conflicting duplicate line ID; quarantined because batch payloads differ."
+        }
+      ],
+      "expected_order_status": "BLOCKED_BY_INPUT_ISSUE",
+      "expected_order_blocking_reasons": [
+        "Rejected or conflicting remittance row: CONFLICTING_DUPLICATE_ROW"
+      ]
+    },
+    {
+      "scenario_id": 13,
+      "name": "Rejected Ingestion Row Linked to Order (Negative Fee)",
+      "order": {
+        "order_id": "ORD-013",
+        "awb": "AWB1013",
+        "courier_code": "DELHIVERY",
+        "order_date": "2026-10-01",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-04",
+        "cod_amount": "1200.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-013",
+          "occurrence_number": 1,
+          "csv_line_number": 14,
+          "data_row_index": 13,
+          "raw_record": {
+            "remittance_line_id": "REM-013",
+            "remittance_reference": "REF-DH-1301",
+            "awb": "AWB1013",
+            "courier_code": "DELHIVERY",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1200.00",
+            "freight_fee": "-40.00",
+            "cod_fee": "20.00",
+            "other_deductions": "0.00",
+            "net_paid": "1220.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "rejected_validation",
+          "expected_line_findings": [],
+          "expected_error_codes": [
+            "NEGATIVE_AMOUNT_ERROR"
+          ],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "Rejected during row parsing due to negative freight_fee (-40.00); quarantined and contributes 0.00 to totals."
+        }
+      ],
+      "expected_order_status": "BLOCKED_BY_INPUT_ISSUE",
+      "expected_order_blocking_reasons": [
+        "Rejected or conflicting remittance row: NEGATIVE_AMOUNT_ERROR"
+      ]
+    },
+    {
+      "scenario_id": 14,
+      "name": "Non-Delivered Order (RTO) With Positive Remitted COD",
+      "order": {
+        "order_id": "ORD-014",
+        "awb": "AWB1014",
+        "courier_code": "BLUEDART",
+        "order_date": "2026-10-01",
+        "shipment_status": "RTO",
+        "delivery_date": "",
+        "cod_amount": "1200.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-014",
+          "occurrence_number": 1,
+          "csv_line_number": 15,
+          "data_row_index": 14,
+          "raw_record": {
+            "remittance_line_id": "REM-014",
+            "remittance_reference": "REF-BD-1401",
+            "awb": "AWB1014",
+            "courier_code": "BLUEDART",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "1200.00",
+            "freight_fee": "80.00",
+            "cod_fee": "30.00",
+            "other_deductions": "0.00",
+            "net_paid": "1090.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [
+            "UNEXPECTED_REMITTANCE_NON_DELIVERED"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "Positive COD remitted on non-delivered RTO shipment; flagged as unexpected remittance and excluded from normal settlement evaluation."
+        }
+      ],
+      "expected_order_status": "EXCLUDED_NON_DELIVERED",
+      "expected_order_blocking_reasons": []
+    },
+    {
+      "scenario_id": 15,
+      "name": "Delivered Non-COD Order With Positive Remitted COD",
+      "order": {
+        "order_id": "ORD-015",
+        "awb": "AWB1015",
+        "courier_code": "EKART",
+        "order_date": "2026-10-02",
+        "shipment_status": "DELIVERED",
+        "delivery_date": "2026-10-06",
+        "cod_amount": "0.00",
+        "currency": "INR"
+      },
+      "remittances": [
+        {
+          "remittance_line_id": "REM-015",
+          "occurrence_number": 1,
+          "csv_line_number": 16,
+          "data_row_index": 15,
+          "raw_record": {
+            "remittance_line_id": "REM-015",
+            "remittance_reference": "REF-EK-1501",
+            "awb": "AWB1015",
+            "courier_code": "EKART",
+            "remittance_date": "2026-10-10",
+            "cod_collected": "500.00",
+            "freight_fee": "50.00",
+            "cod_fee": "15.00",
+            "other_deductions": "0.00",
+            "net_paid": "435.00",
+            "currency": "INR"
+          },
+          "expected_disposition": "accepted",
+          "expected_line_findings": [
+            "UNEXPECTED_COD_ON_NON_COD_ORDER"
+          ],
+          "expected_error_codes": [],
+          "contributes_to_cod_total": false,
+          "contributed_amount": "0.00",
+          "disposition_reason": "Positive COD remitted on non-COD order (expected COD 0.00); flagged as unexpected COD and excluded from normal settlement evaluation."
+        }
+      ],
+      "expected_order_status": "EXCLUDED_NON_COD",
+      "expected_order_blocking_reasons": []
+    }
+  ],
+  "remittance_row_manifest": [
+    {
+      "remittance_line_id": "REM-001",
+      "occurrence_number": 1,
+      "csv_line_number": 2,
+      "data_row_index": 1,
+      "raw_record": {
+        "remittance_line_id": "REM-001",
+        "remittance_reference": "REF-BD-101",
+        "awb": "AWB1001",
+        "courier_code": "BLUEDART",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1500.00",
+        "freight_fee": "80.00",
+        "cod_fee": "30.00",
+        "other_deductions": "0.00",
+        "net_paid": "1390.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "1500.00",
+      "disposition_reason": "Valid line matching delivered order; net arithmetic matches reported payment."
+    },
+    {
+      "remittance_line_id": "REM-002A",
+      "occurrence_number": 1,
+      "csv_line_number": 3,
+      "data_row_index": 2,
+      "raw_record": {
+        "remittance_line_id": "REM-002A",
+        "remittance_reference": "REF-DH-201",
+        "awb": "AWB1002",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-08",
+        "cod_collected": "1200.00",
+        "freight_fee": "50.00",
+        "cod_fee": "25.00",
+        "other_deductions": "0.00",
+        "net_paid": "1125.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "1200.00",
+      "disposition_reason": "First partial settlement line; valid arithmetic."
+    },
+    {
+      "remittance_line_id": "REM-002B",
+      "occurrence_number": 1,
+      "csv_line_number": 4,
+      "data_row_index": 3,
+      "raw_record": {
+        "remittance_line_id": "REM-002B",
+        "remittance_reference": "REF-DH-202",
+        "awb": "AWB1002",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-11",
+        "cod_collected": "800.00",
+        "freight_fee": "0.00",
+        "cod_fee": "15.00",
+        "other_deductions": "0.00",
+        "net_paid": "785.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "800.00",
+      "disposition_reason": "Second partial settlement line completing the full expected COD of 2000.00."
+    },
+    {
+      "remittance_line_id": "REM-005",
+      "occurrence_number": 1,
+      "csv_line_number": 5,
+      "data_row_index": 4,
+      "raw_record": {
+        "remittance_line_id": "REM-005",
+        "remittance_reference": "REF-DH-501",
+        "awb": "AWB1005",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-13",
+        "cod_collected": "1500.00",
+        "freight_fee": "60.00",
+        "cod_fee": "25.00",
+        "other_deductions": "0.00",
+        "net_paid": "1415.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "1500.00",
+      "disposition_reason": "Partial remittance accepted; SLA deadline has not passed."
+    },
+    {
+      "remittance_line_id": "REM-006",
+      "occurrence_number": 1,
+      "csv_line_number": 6,
+      "data_row_index": 5,
+      "raw_record": {
+        "remittance_line_id": "REM-006",
+        "remittance_reference": "REF-DH-601",
+        "awb": "AWB1006",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "2500.00",
+        "freight_fee": "90.00",
+        "cod_fee": "40.00",
+        "other_deductions": "0.00",
+        "net_paid": "2370.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "2500.00",
+      "disposition_reason": "Accepted remittance; total collected is below expected COD after SLA expiry."
+    },
+    {
+      "remittance_line_id": "REM-007",
+      "occurrence_number": 1,
+      "csv_line_number": 7,
+      "data_row_index": 6,
+      "raw_record": {
+        "remittance_line_id": "REM-007",
+        "remittance_reference": "REF-EK-701",
+        "awb": "AWB1007",
+        "courier_code": "EKART",
+        "remittance_date": "2026-10-11",
+        "cod_collected": "950.00",
+        "freight_fee": "60.00",
+        "cod_fee": "20.00",
+        "other_deductions": "0.00",
+        "net_paid": "870.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "950.00",
+      "disposition_reason": "Accepted remittance; collected COD exceeds order expected amount."
+    },
+    {
+      "remittance_line_id": "REM-008",
+      "occurrence_number": 1,
+      "csv_line_number": 8,
+      "data_row_index": 7,
+      "raw_record": {
+        "remittance_line_id": "REM-008",
+        "remittance_reference": "REF-BD-801",
+        "awb": "AWB1008",
+        "courier_code": "BLUEDART",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1000.00",
+        "freight_fee": "70.00",
+        "cod_fee": "25.00",
+        "other_deductions": "0.00",
+        "net_paid": "950.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [
+        "SETTLEMENT_ARITHMETIC_MISMATCH"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "1000.00",
+      "disposition_reason": "Accepted into observation; net payment mismatch triggers SETTLEMENT_ARITHMETIC_MISMATCH and blocks order settlement."
+    },
+    {
+      "remittance_line_id": "REM-009",
+      "occurrence_number": 1,
+      "csv_line_number": 9,
+      "data_row_index": 8,
+      "raw_record": {
+        "remittance_line_id": "REM-009",
+        "remittance_reference": "REF-BD-901",
+        "awb": "AWB9999",
+        "courier_code": "BLUEDART",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "600.00",
+        "freight_fee": "40.00",
+        "cod_fee": "15.00",
+        "other_deductions": "0.00",
+        "net_paid": "545.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [
+        "UNMATCHED_REMITTANCE"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "Valid remittance line with no matching order in dataset; contributes nothing to order totals."
+    },
+    {
+      "remittance_line_id": "REM-DUP-01",
+      "occurrence_number": 1,
+      "csv_line_number": 10,
+      "data_row_index": 9,
+      "raw_record": {
+        "remittance_line_id": "REM-DUP-01",
+        "remittance_reference": "REF-DH-1001",
+        "awb": "AWB1010",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1500.00",
+        "freight_fee": "80.00",
+        "cod_fee": "30.00",
+        "other_deductions": "0.00",
+        "net_paid": "1390.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": true,
+      "contributed_amount": "1500.00",
+      "disposition_reason": "First occurrence of identical duplicate line ID; accepted into aggregation."
+    },
+    {
+      "remittance_line_id": "REM-DUP-01",
+      "occurrence_number": 2,
+      "csv_line_number": 11,
+      "data_row_index": 10,
+      "raw_record": {
+        "remittance_line_id": "REM-DUP-01",
+        "remittance_reference": "REF-DH-1001",
+        "awb": "AWB1010",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1500.00",
+        "freight_fee": "80.00",
+        "cod_fee": "30.00",
+        "other_deductions": "0.00",
+        "net_paid": "1390.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "quarantined_duplicate",
+      "expected_line_findings": [
+        "DUPLICATE_REMITTANCE_LINE"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "Second occurrence of identical duplicate line ID; quarantined to prevent double-counting."
+    },
+    {
+      "remittance_line_id": "REM-CONF-01",
+      "occurrence_number": 1,
+      "csv_line_number": 12,
+      "data_row_index": 11,
+      "raw_record": {
+        "remittance_line_id": "REM-CONF-01",
+        "remittance_reference": "REF-DH-1101",
+        "awb": "AWB1011",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1500.00",
+        "freight_fee": "80.00",
+        "cod_fee": "30.00",
+        "other_deductions": "0.00",
+        "net_paid": "1390.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "quarantined_conflict",
+      "expected_line_findings": [
+        "CONFLICTING_DUPLICATE_ROW"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "First occurrence of conflicting duplicate line ID; quarantined because batch payloads differ."
+    },
+    {
+      "remittance_line_id": "REM-CONF-01",
+      "occurrence_number": 2,
+      "csv_line_number": 13,
+      "data_row_index": 12,
+      "raw_record": {
+        "remittance_line_id": "REM-CONF-01",
+        "remittance_reference": "REF-DH-1101",
+        "awb": "AWB1011",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1200.00",
+        "freight_fee": "80.00",
+        "cod_fee": "30.00",
+        "other_deductions": "0.00",
+        "net_paid": "1090.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "quarantined_conflict",
+      "expected_line_findings": [
+        "CONFLICTING_DUPLICATE_ROW"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "Second occurrence of conflicting duplicate line ID; quarantined because batch payloads differ."
+    },
+    {
+      "remittance_line_id": "REM-013",
+      "occurrence_number": 1,
+      "csv_line_number": 14,
+      "data_row_index": 13,
+      "raw_record": {
+        "remittance_line_id": "REM-013",
+        "remittance_reference": "REF-DH-1301",
+        "awb": "AWB1013",
+        "courier_code": "DELHIVERY",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1200.00",
+        "freight_fee": "-40.00",
+        "cod_fee": "20.00",
+        "other_deductions": "0.00",
+        "net_paid": "1220.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "rejected_validation",
+      "expected_line_findings": [],
+      "expected_error_codes": [
+        "NEGATIVE_AMOUNT_ERROR"
+      ],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "Rejected during row parsing due to negative freight_fee (-40.00); quarantined and contributes 0.00 to totals."
+    },
+    {
+      "remittance_line_id": "REM-014",
+      "occurrence_number": 1,
+      "csv_line_number": 15,
+      "data_row_index": 14,
+      "raw_record": {
+        "remittance_line_id": "REM-014",
+        "remittance_reference": "REF-BD-1401",
+        "awb": "AWB1014",
+        "courier_code": "BLUEDART",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "1200.00",
+        "freight_fee": "80.00",
+        "cod_fee": "30.00",
+        "other_deductions": "0.00",
+        "net_paid": "1090.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [
+        "UNEXPECTED_REMITTANCE_NON_DELIVERED"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "Positive COD remitted on non-delivered RTO shipment; flagged as unexpected remittance and excluded from normal settlement evaluation."
+    },
+    {
+      "remittance_line_id": "REM-015",
+      "occurrence_number": 1,
+      "csv_line_number": 16,
+      "data_row_index": 15,
+      "raw_record": {
+        "remittance_line_id": "REM-015",
+        "remittance_reference": "REF-EK-1501",
+        "awb": "AWB1015",
+        "courier_code": "EKART",
+        "remittance_date": "2026-10-10",
+        "cod_collected": "500.00",
+        "freight_fee": "50.00",
+        "cod_fee": "15.00",
+        "other_deductions": "0.00",
+        "net_paid": "435.00",
+        "currency": "INR"
+      },
+      "expected_disposition": "accepted",
+      "expected_line_findings": [
+        "UNEXPECTED_COD_ON_NON_COD_ORDER"
+      ],
+      "expected_error_codes": [],
+      "contributes_to_cod_total": false,
+      "contributed_amount": "0.00",
+      "disposition_reason": "Positive COD remitted on non-COD order (expected COD 0.00); flagged as unexpected COD and excluded from normal settlement evaluation."
+    }
+  ]
+}

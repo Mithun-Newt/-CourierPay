@@ -1,0 +1,2 @@
+order_id,awb,courier_code,order_date,shipment_status,delivery_date,cod_amount,currency
+ORD-WH-20261025-001,CPWH-20261025-001,DELHIVERY,2026-10-18,DELIVERED,2026-10-20,1000.00,INR

@@ -1,0 +1,545 @@
+{
+  "name": "CourierPay - 01 CSV Import Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "courierpay-import-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "9b797069-4742-4335-b528-975c2878cc1e",
+      "name": "CourierPay Upload Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\n\nreturn items.map((item) => {\n  const json = { ...item.json };\n  // Never pass the caller's headers (which contain the upload token) downstream.\n  delete json.headers;\n\n  return {\n    json,\n    ...(item.binary ? { binary: item.binary } : {}),\n  };\n});"
+      },
+      "id": "06a3ae52-39a1-4239-a501-50819f76d1fd",
+      "name": "Sanitize Request Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9f5baad0-266c-44fe-893e-7a2ac7397ffb",
+              "leftValue": "={{ $binary.data0.fileName }}",
+              "rightValue": "orders",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b52450d4-70bb-448a-b4c6-598fd24efcb5",
+      "name": "Is Orders CSV?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/imports/orders",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "075c93c8-3076-46a2-8f98-14e18ec0975b",
+      "name": "Import Orders API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        -140
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0acdf7b5-d9e9-4a04-a6de-65d1244e24f4",
+              "name": "httpStatus",
+              "value": 201,
+              "type": "number"
+            },
+            {
+              "id": "2776f189-4e9f-46b1-9280-3cb1ac2f5ae9",
+              "name": "stage",
+              "value": "IMPORT",
+              "type": "string"
+            },
+            {
+              "id": "cd25009c-20b2-4ab3-9992-65e752df4dd8",
+              "name": "import_type",
+              "value": "={{ $json.import_type }}",
+              "type": "string"
+            },
+            {
+              "id": "9afb2e64-bb7c-44b4-8267-924447324bb7",
+              "name": "filename",
+              "value": "={{ $json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "efce26e6-2918-4e65-906f-a0f549a25da7",
+              "name": "batch_id",
+              "value": "={{ $json.batch_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c150a4d4-c766-444e-9fc9-e1db10fff267",
+              "name": "import_status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "25675cd5-2e0e-410e-8a4f-1e20ccfc34cf",
+              "name": "total_rows",
+              "value": "={{ Number($json.total_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "08a6daf0-b1ba-4ba0-bc71-38de050aac87",
+              "name": "accepted_rows",
+              "value": "={{ Number($json.accepted_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "bbc7ce8f-ee7f-41e9-949b-4530520d5348",
+              "name": "quarantined_rows",
+              "value": "={{ Number($json.quarantined_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "245615f9-c148-4488-b22b-e958ed8711f3",
+              "name": "rejected_rows",
+              "value": "={{ Number($json.rejected_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "23a5a602-d5d0-41b6-98bf-b2a4351dec44",
+              "name": "message",
+              "value": "={{ $json.status === 'SUCCESS' ? 'Import completed successfully.' : ($json.status === 'PARTIAL_SUCCESS' ? 'Import completed with quarantined or rejected rows; review the counts.' : 'The import batch was recorded, but no rows were accepted. Review the validation outcome.') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "a09dc14c-b3c7-4cb8-a22b-a88398009727",
+      "name": "Format Orders Import Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first();\nconst raw = String(item.json?.error?.message ?? item.json?.message ?? '');\nconst match = raw.match(/\\b(409|400|422|404|500|502|503)\\b/);\nconst upstreamStatus = match ? Number(match[1]) : 0;\nlet httpStatus = 502;\nlet errorCode = 'IMPORT_SERVICE_ERROR';\nlet message = 'The import service could not complete the request. Review the n8n execution details.';\nif (upstreamStatus === 409) {\n  httpStatus = 409;\n  errorCode = 'DUPLICATE_FILE';\n  message = 'This exact file was already imported. No duplicate records were added.';\n} else if (upstreamStatus === 400 || upstreamStatus === 422) {\n  httpStatus = 400;\n  errorCode = 'INVALID_CSV';\n  message = 'The CSV file was rejected. Check the required columns and file contents.';\n}\nreturn [{ json: { httpStatus, stage: 'IMPORT_ORDERS', outcome: 'ERROR', error_code: errorCode, message, recorded_at: new Date().toISOString() } }];"
+      },
+      "id": "36ba836e-dd1f-42ca-b801-73307f1faef6",
+      "name": "Format Orders Import Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "59fb0483-c1e6-4697-813d-5d1eba94c14f",
+              "leftValue": "={{ $binary.data0.fileName }}",
+              "rightValue": "remittances",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dbfbcf2d-143f-477d-9452-4a401b325ef8",
+      "name": "Is Remittances CSV?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/imports/remittances",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data0"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2bddad56-d7db-4258-945b-e93d259d954f",
+      "name": "Import Remittances API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "05db7a35-af39-437e-a9be-ec4a0fde3676",
+              "name": "httpStatus",
+              "value": 201,
+              "type": "number"
+            },
+            {
+              "id": "a0c0c222-b015-42e2-be5d-2e1322790b3c",
+              "name": "stage",
+              "value": "IMPORT",
+              "type": "string"
+            },
+            {
+              "id": "814bd300-60aa-48ae-b8f5-1384c20b81b0",
+              "name": "import_type",
+              "value": "={{ $json.import_type }}",
+              "type": "string"
+            },
+            {
+              "id": "ce56ae69-151d-4551-9042-f205db449cb7",
+              "name": "filename",
+              "value": "={{ $json.filename }}",
+              "type": "string"
+            },
+            {
+              "id": "3b6acdf4-d898-4693-a948-b421aebe3c2a",
+              "name": "batch_id",
+              "value": "={{ $json.batch_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6659b9d5-72da-4c1d-b858-9f5d08a06734",
+              "name": "import_status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "b7700ae4-6e75-4027-bda9-73ae2b98d3a2",
+              "name": "total_rows",
+              "value": "={{ Number($json.total_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "b810a098-7d98-4370-8b62-8a9faf8e792c",
+              "name": "accepted_rows",
+              "value": "={{ Number($json.accepted_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "0eb6ab8d-b7f2-452c-b941-056def18a4bb",
+              "name": "quarantined_rows",
+              "value": "={{ Number($json.quarantined_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "9c5f5295-e35a-4f01-b5d3-b54052199c48",
+              "name": "rejected_rows",
+              "value": "={{ Number($json.rejected_rows ?? 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "372f8f3c-d60f-4ef1-ba2e-71b4340372d6",
+              "name": "message",
+              "value": "={{ $json.status === 'SUCCESS' ? 'Import completed successfully.' : ($json.status === 'PARTIAL_SUCCESS' ? 'Import completed with quarantined or rejected rows; review the counts.' : 'The import batch was recorded, but no rows were accepted. Review the validation outcome.') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "64f9c33c-ae8a-4ff1-8a8a-a3aa6511904e",
+      "name": "Format Remittances Import Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first();\nconst raw = String(item.json?.error?.message ?? item.json?.message ?? '');\nconst match = raw.match(/\\b(409|400|422|404|500|502|503)\\b/);\nconst upstreamStatus = match ? Number(match[1]) : 0;\nlet httpStatus = 502;\nlet errorCode = 'IMPORT_SERVICE_ERROR';\nlet message = 'The import service could not complete the request. Review the n8n execution details.';\nif (upstreamStatus === 409) {\n  httpStatus = 409;\n  errorCode = 'DUPLICATE_FILE';\n  message = 'This exact file was already imported. No duplicate records were added.';\n} else if (upstreamStatus === 400 || upstreamStatus === 422) {\n  httpStatus = 400;\n  errorCode = 'INVALID_CSV';\n  message = 'The CSV file was rejected. Check the required columns and file contents.';\n}\nreturn [{ json: { httpStatus, stage: 'IMPORT_REMITTANCES', outcome: 'ERROR', error_code: errorCode, message, recorded_at: new Date().toISOString() } }];"
+      },
+      "id": "73bcb4fd-7c53-40f5-ac38-02596325c0a2",
+      "name": "Format Remittances Import Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first();\nconst filename = item.binary?.data0?.fileName ?? 'unknown';\nreturn [{ json: { httpStatus: 400, stage: 'FILE_ROUTING', outcome: 'ERROR', error_code: 'UNSUPPORTED_FILENAME', filename, message: 'Filename must contain either orders or remittances. No import was attempted.', recorded_at: new Date().toISOString() } }];"
+      },
+      "id": "2625201b-34f9-4863-9983-4b77e38c1685",
+      "name": "Format Unsupported File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": "={{ Number($json.httpStatus ?? 200) }}"
+        }
+      },
+      "id": "773f99dd-d2c2-448d-8b2d-1380470b5959",
+      "name": "Respond to Upload Caller",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1500,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "CourierPay Upload Webhook": {
+      "main": [
+        [
+          {
+            "node": "Sanitize Request Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize Request Metadata": {
+      "main": [
+        [
+          {
+            "node": "Is Orders CSV?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Orders CSV?": {
+      "main": [
+        [
+          {
+            "node": "Import Orders API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Remittances CSV?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Import Orders API": {
+      "main": [
+        [
+          {
+            "node": "Format Orders Import Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Orders Import Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Orders Import Result": {
+      "main": [
+        [
+          {
+            "node": "Respond to Upload Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Orders Import Error": {
+      "main": [
+        [
+          {
+            "node": "Respond to Upload Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Remittances CSV?": {
+      "main": [
+        [
+          {
+            "node": "Import Remittances API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Unsupported File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Import Remittances API": {
+      "main": [
+        [
+          {
+            "node": "Format Remittances Import Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Remittances Import Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Remittances Import Result": {
+      "main": [
+        [
+          {
+            "node": "Respond to Upload Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Remittances Import Error": {
+      "main": [
+        [
+          {
+            "node": "Respond to Upload Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Unsupported File": {
+      "main": [
+        [
+          {
+            "node": "Respond to Upload Caller",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2cc82cd6-a056-41b1-a306-db1fec717a8b",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
